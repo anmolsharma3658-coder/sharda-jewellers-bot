@@ -59,8 +59,18 @@ def classify_gemini_error(exc: BaseException) -> str:
 
 
 def is_retryable_model_error(exc: BaseException) -> bool:
-    """True when another model candidate might succeed (404 / unavailable model)."""
-    return classify_gemini_error(exc) == "model_not_found"
+    """True when another model candidate might succeed (404 / per-model quota)."""
+    return classify_gemini_error(exc) in ("model_not_found", "rate_limited")
+
+
+def sanitized_error_detail(exc: BaseException, limit: int = 220) -> str:
+    """Short error text safe for health JSON (never includes the API key)."""
+    raw = str(exc) or type(exc).__name__
+    raw = re.sub(r"(?i)(api[_-]?key|Bearer)\s*[:=]\s*\S+", r"\1=***", raw)
+    if GEMINI_API_KEY:
+        raw = raw.replace(GEMINI_API_KEY, "***")
+    raw = re.sub(r"\s+", " ", raw).strip()
+    return raw[:limit]
 
 
 def generate_text(
@@ -104,7 +114,12 @@ def generate_text(
         except Exception as exc:
             last_exc = exc
             kind = classify_gemini_error(exc)
-            logger.warning("Gemini model %s failed (%s): %s", model, kind, exc)
+            logger.warning(
+                "Gemini model %s failed (%s): %s",
+                model,
+                kind,
+                sanitized_error_detail(exc),
+            )
             if is_retryable_model_error(exc):
                 continue
             raise
@@ -129,6 +144,7 @@ def probe_gemini() -> dict:
 
     tried: list[str] = []
     last_class = "unknown_error"
+    last_detail: str | None = None
     for model in model_candidates():
         tried.append(model)
         try:
@@ -153,7 +169,8 @@ def probe_gemini() -> dict:
             }
         except Exception as exc:
             last_class = classify_gemini_error(exc)
-            logger.warning("Gemini probe failed on %s (%s)", model, last_class)
+            last_detail = sanitized_error_detail(exc)
+            logger.warning("Gemini probe failed on %s (%s): %s", model, last_class, last_detail)
             if is_retryable_model_error(exc):
                 continue
             break
@@ -161,6 +178,7 @@ def probe_gemini() -> dict:
     return {
         "ok": False,
         "error_class": last_class,
+        "error_detail": last_detail,
         "api_key_configured": True,
         "primary_model": GEMINI_MODEL,
         "tried_models": tried,
