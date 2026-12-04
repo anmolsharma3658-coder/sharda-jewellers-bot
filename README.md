@@ -196,9 +196,10 @@ This is the final step that connects everything.
 
 **Bot not replying / says "सिस्टम में कुछ समस्या"?**
 - Open `https://YOUR-SERVICE.onrender.com/health/gemini` — if `ok` is false, read `error_class`:
+  - `credits_depleted` → Google AI Studio prepaid credits are empty. Top up / enable billing at https://aistudio.google.com/ (or https://ai.studio/projects), **or** create a fresh API key on a project that still has free quota and update `GEMINI_API_KEY` on Render
   - `model_not_found` → set `GEMINI_MODEL=gemini-3.5-flash-lite` (or redeploy this repo; fallbacks are built-in)
   - `auth_error` / `missing_api_key` → create a new key at https://aistudio.google.com/apikey and update `GEMINI_API_KEY` on Render
-  - `rate_limited` → wait a few minutes or enable billing on the Gemini project
+  - `rate_limited` → wait a few minutes or raise the Gemini project quota
 - Also check Render logs: Dashboard → Your service → "Logs"
 - Make sure WhatsApp + Gemini env vars are set
 - Verify webhook is subscribed to "messages" in Meta dashboard

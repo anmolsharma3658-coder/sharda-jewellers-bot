@@ -42,16 +42,23 @@ def classify_gemini_error(exc: BaseException) -> str:
     low = msg.lower()
     status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
     if status is None:
-        m = re.search(r"\b(401|403|404|429|500|503)\b", msg)
+        m = re.search(r"\b(401|402|403|404|429|500|503)\b", msg)
         status = int(m.group(1)) if m else None
 
     if not (GEMINI_API_KEY or "").strip():
         return "missing_api_key"
     if status in (401, 403) or "api key" in low or "permission" in low or "unauth" in low:
         return "auth_error"
+    if (
+        status == 402
+        or "prepayment credits are depleted" in low
+        or "credits are depleted" in low
+        or "billing" in low and ("deplet" in low or "quota" in low or "exceed" in low)
+    ):
+        return "credits_depleted"
     if status == 404 or "not found" in low or "no longer available" in low:
         return "model_not_found"
-    if status == 429 or "resource_exhausted" in low or "rate" in low and "limit" in low:
+    if status == 429 or "resource_exhausted" in low or ("rate" in low and "limit" in low):
         return "rate_limited"
     if status in (500, 503) or "unavailable" in low or "internal" in low:
         return "upstream_error"
