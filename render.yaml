@@ -16,6 +16,10 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_MODEL_FALLBACKS
+        sync: false
       - key: GEMINI_IMAGEN_MODEL
         sync: false
       - key: AI_IMAGE_GENERATION

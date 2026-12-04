@@ -194,17 +194,21 @@ This is the final step that connects everything.
 
 ## Troubleshooting
 
-**Bot not replying?**
-- Check Render logs: Dashboard → Your service → "Logs"
-- Make sure all 5 environment variables are set correctly
+**Bot not replying / says "सिस्टम में कुछ समस्या"?**
+- Open `https://YOUR-SERVICE.onrender.com/health/gemini` — if `ok` is false, read `error_class`:
+  - `model_not_found` → set `GEMINI_MODEL=gemini-3.5-flash-lite` (or redeploy this repo; fallbacks are built-in)
+  - `auth_error` / `missing_api_key` → create a new key at https://aistudio.google.com/apikey and update `GEMINI_API_KEY` on Render
+  - `rate_limited` → wait a few minutes or enable billing on the Gemini project
+- Also check Render logs: Dashboard → Your service → "Logs"
+- Make sure WhatsApp + Gemini env vars are set
 - Verify webhook is subscribed to "messages" in Meta dashboard
 
 **"Webhook verification failed"?**
 - Make sure WHATSAPP_VERIFY_TOKEN matches in both Render env vars AND Meta webhook settings
 
 **Rates showing ₹0?**
-- Your GoldPricez API key may not be activated yet
-- Email goldpricekg@gmail.com to activate it
+- Gold rates come from Gold-API.com (no key). Check Render logs for Gold-API errors
+- Temporary outages fall back to "rates unavailable"
 
 **Slow first response?**
 - On Render free tier, the server sleeps after 15 min inactivity

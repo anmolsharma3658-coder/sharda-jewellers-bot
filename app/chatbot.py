@@ -3,9 +3,9 @@
 import asyncio
 import logging
 import re
-from google import genai
 from google.genai import types
-from app.config import GEMINI_API_KEY, OWNER_PHONES
+from app.config import OWNER_PHONES
+from app.gemini_client import classify_gemini_error, generate_text
 from app.gold_rates import get_rates, format_rates_message
 from app.jewellery_quote import (
     build_quote_for_params,
@@ -25,9 +25,6 @@ from app.language import detect_language
 from app.livechat import owner_escalation_allowed
 
 logger = logging.getLogger(__name__)
-
-client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL = "gemini-2.5-flash-lite"
 
 MAX_RETRIES = 3
 RETRY_BASE_DELAY = 2.0
@@ -345,32 +342,36 @@ async def generate_reply(phone: str, user_text: str, user_name: str = "") -> tup
     history.append(types.Content(role="user", parts=[types.Part(text=user_text)]))
 
     reply_text = None
+    last_error_class: str | None = None
     for attempt in range(MAX_RETRIES):
         try:
-            response = client.models.generate_content(
-                model=MODEL,
+            raw_text, _model_used = generate_text(
                 contents=history,
-                config=types.GenerateContentConfig(
-                    system_instruction=full_system,
-                    temperature=0.7,
-                    max_output_tokens=1024,
-                ),
+                system_instruction=full_system,
+                temperature=0.7,
+                max_output_tokens=1024,
             )
-            reply_text = _sanitize_reply(response.text or "")
+            reply_text = _sanitize_reply(raw_text)
             if not reply_text:
                 reply_text = "क्षमा करें, कुछ तकनीकी समस्या हुई। कृपया दोबारा कोशिश करें।"
             break
         except Exception as e:
-            err_str = str(e)
-            if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+            last_error_class = classify_gemini_error(e)
+            if last_error_class == "rate_limited":
                 delay = RETRY_BASE_DELAY * (2 ** attempt)
-                logger.warning("Rate limited (attempt %d/%d), retrying in %.1fs", attempt + 1, MAX_RETRIES, delay)
+                logger.warning(
+                    "Rate limited (attempt %d/%d), retrying in %.1fs",
+                    attempt + 1,
+                    MAX_RETRIES,
+                    delay,
+                )
                 await asyncio.sleep(delay)
                 continue
-            logger.error("Gemini API call failed", exc_info=True)
+            logger.error("Gemini API call failed (%s)", last_error_class, exc_info=True)
             break
 
     if reply_text is None:
+        logger.error("Gemini unavailable after retries; error_class=%s", last_error_class)
         reply_text = "क्षमा करें, अभी हमारे सिस्टम में कुछ समस्या है। कृपया कुछ देर बाद कोशिश करें या दुकान पर कॉल करें।"
         history.append(types.Content(role="model", parts=[types.Part(text=reply_text)]))
         return reply_text, False, False, False, None

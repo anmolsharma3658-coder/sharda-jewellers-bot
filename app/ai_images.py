@@ -19,19 +19,15 @@ from app.config import (
     GEMINI_API_KEY,
     GEMINI_IMAGEN_MODEL,
 )
+from app.gemini_client import generate_text, get_client
 
 logger = logging.getLogger(__name__)
 
-_client: genai.Client | None = None
-
 
 def _client_or_none() -> genai.Client | None:
-    global _client
     if not GEMINI_API_KEY or not AI_IMAGE_GENERATION_ENABLED:
         return None
-    if _client is None:
-        _client = genai.Client(api_key=GEMINI_API_KEY)
-    return _client
+    return get_client()
 
 
 JEWELRY_PREFIX = (
@@ -129,21 +125,18 @@ async def extract_imagen_prompt_from_user_text(user_text: str) -> str:
     )
 
     def _call():
-        return client.models.generate_content(
-            model="gemini-2.5-flash-lite",
+        out, _model = generate_text(
             contents=[types.Content(role="user", parts=[types.Part(text=text)])],
-            config=types.GenerateContentConfig(
-                system_instruction=sys,
-                temperature=0.4,
-                max_output_tokens=200,
-            ),
+            system_instruction=sys,
+            temperature=0.4,
+            max_output_tokens=200,
         )
+        return out
 
     try:
         loop = asyncio.get_event_loop()
-        resp = await loop.run_in_executor(None, _call)
-        out = (resp.text or "").strip()
-        out = re.sub(r'^["\']|["\']$', "", out)
+        out = await loop.run_in_executor(None, _call)
+        out = re.sub(r'^["\']|["\']$', "", (out or "").strip())
         return out[:450]
     except Exception:
         logger.exception("extract_imagen_prompt_from_user_text failed")

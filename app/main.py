@@ -149,14 +149,25 @@ async def test_chat(msg: str = Query("नमस्ते")):
     reply, wants_photos, wants_owner, wants_ai, ai_prompt = await generate_reply(
         "test_user", msg, "TestUser"
     )
+    # Same Hindi fallback string returned when Gemini fails in generate_reply.
+    system_down = "हमारे सिस्टम में कुछ समस्या है" in (reply or "")
     return {
         "input": msg,
         "reply": reply,
+        "ok": not system_down,
         "wants_photos": wants_photos,
         "wants_owner": wants_owner,
         "wants_ai_image": wants_ai,
         "ai_imagen_prompt_en": ai_prompt,
     }
+
+
+@app.get("/health/gemini")
+async def health_gemini():
+    """Probe Gemini with the configured model + fallbacks (no secrets)."""
+    from app.gemini_client import probe_gemini
+
+    return probe_gemini()
 
 
 @app.get("/webhook")
@@ -347,11 +358,15 @@ async def health_whatsapp_config():
         WHATSAPP_TOKEN,
         AI_IMAGE_GENERATION_ENABLED,
         GEMINI_IMAGEN_MODEL,
+        GEMINI_MODEL,
+        GEMINI_API_KEY,
     )
 
     return {
         "phone_number_id_configured": bool(str(WHATSAPP_PHONE_NUMBER_ID or "").strip()),
         "access_token_configured": bool(str(WHATSAPP_TOKEN or "").strip()),
+        "gemini_api_key_configured": bool(str(GEMINI_API_KEY or "").strip()),
+        "gemini_model": GEMINI_MODEL or None,
         "ai_image_generation_enabled": AI_IMAGE_GENERATION_ENABLED,
         "gemini_imagen_model": GEMINI_IMAGEN_MODEL or None,
     }
