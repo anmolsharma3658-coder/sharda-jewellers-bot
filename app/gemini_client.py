@@ -33,7 +33,7 @@ def model_candidates() -> list[str]:
         n = (name or "").strip()
         if n and n not in ordered:
             ordered.append(n)
-    return ordered or ["gemini-3.5-flash-lite"]
+    return ordered or ["gemini-2.5-flash", "gemini-2.0-flash"]
 
 
 def classify_gemini_error(exc: BaseException) -> str:
@@ -49,11 +49,12 @@ def classify_gemini_error(exc: BaseException) -> str:
         return "missing_api_key"
     if status in (401, 403) or "api key" in low or "permission" in low or "unauth" in low:
         return "auth_error"
+    # 402 prepaid depletion must be checked before generic RESOURCE_EXHAUSTED → 429.
     if (
         status == 402
         or "prepayment credits are depleted" in low
         or "credits are depleted" in low
-        or "billing" in low and ("deplet" in low or "quota" in low or "exceed" in low)
+        or ("billing" in low and ("deplet" in low or "quota" in low or "exceed" in low))
     ):
         return "credits_depleted"
     if status == 404 or "not found" in low or "no longer available" in low:
@@ -66,8 +67,12 @@ def classify_gemini_error(exc: BaseException) -> str:
 
 
 def is_retryable_model_error(exc: BaseException) -> bool:
-    """True when another model candidate might succeed (404 / per-model quota)."""
-    return classify_gemini_error(exc) in ("model_not_found", "rate_limited")
+    """True when another model candidate might succeed.
+
+    Prepaid depletion is often model/tier-specific — free-tier flash models can
+    still work on the same key after a paid/lite model returns 402.
+    """
+    return classify_gemini_error(exc) in ("model_not_found", "rate_limited", "credits_depleted")
 
 
 def sanitized_error_detail(exc: BaseException, limit: int = 220) -> str:

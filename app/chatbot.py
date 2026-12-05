@@ -372,7 +372,16 @@ async def generate_reply(phone: str, user_text: str, user_name: str = "") -> tup
 
     if reply_text is None:
         logger.error("Gemini unavailable after retries; error_class=%s", last_error_class)
-        reply_text = "क्षमा करें, अभी हमारे सिस्टम में कुछ समस्या है। कृपया कुछ देर बाद कोशिश करें या दुकान पर कॉल करें।"
+        if last_error_class == "credits_depleted":
+            reply_text = (
+                "क्षमा करें, AI सेवा अभी उपलब्ध नहीं है (billing/credits)। "
+                "कृपया दुकान पर कॉल करें — +91 94255 61850 / +91 70003 44110।"
+            )
+        else:
+            reply_text = (
+                "क्षमा करें, अभी हमारे सिस्टम में कुछ समस्या है। "
+                "कृपया कुछ देर बाद कोशिश करें या दुकान पर कॉल करें।"
+            )
         history.append(types.Content(role="model", parts=[types.Part(text=reply_text)]))
         return reply_text, False, False, False, None
 

@@ -195,9 +195,9 @@ This is the final step that connects everything.
 ## Troubleshooting
 
 **Bot not replying / says "सिस्टम में कुछ समस्या"?**
-- Open `https://YOUR-SERVICE.onrender.com/health/gemini` — if `ok` is false, read `error_class`:
-  - `credits_depleted` → Google AI Studio prepaid credits are empty. Top up / enable billing at https://aistudio.google.com/ (or https://ai.studio/projects), **or** create a fresh API key on a project that still has free quota and update `GEMINI_API_KEY` on Render
-  - `model_not_found` → set `GEMINI_MODEL=gemini-3.5-flash-lite` (or redeploy this repo; fallbacks are built-in)
+- Open `https://sharda-jewellers-bot.onrender.com/health/gemini` — if `ok` is false, read `error_class`:
+  - `credits_depleted` → Google returned **402 prepaid credits depleted**. The key reaches the bot, but that AI Studio project has no prepaid balance. Fix: (1) set Render env `GEMINI_MODEL=gemini-2.5-flash` and redeploy (free-tier flash often still works), (2) or top up / enable billing at https://aistudio.google.com/, (3) or create a **new** API key on a project with free quota and update `GEMINI_API_KEY` on Render
+  - `model_not_found` → old model names (`gemini-pro`, `gemini-1.5-*`) are retired. Set `GEMINI_MODEL=gemini-2.5-flash`
   - `auth_error` / `missing_api_key` → create a new key at https://aistudio.google.com/apikey and update `GEMINI_API_KEY` on Render
   - `rate_limited` → wait a few minutes or raise the Gemini project quota
 - Also check Render logs: Dashboard → Your service → "Logs"

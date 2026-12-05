@@ -8,12 +8,12 @@ WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "sharda-jewellers-bot-2024")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-# Chat model. gemini-2.5-flash-lite is restricted for many keys; 3.5-flash-lite is the current lite default.
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-# Comma-separated fallbacks tried automatically on model_not_found (404).
+# Prefer free-tier flash models. Prepaid/billing keys often deplete on 3.x lite first.
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+# Comma-separated fallbacks tried on model_not_found, rate limits, or prepaid depletion.
 _GEMINI_FALLBACK_RAW = os.getenv(
     "GEMINI_MODEL_FALLBACKS",
-    "gemini-3.1-flash-lite,gemini-2.5-flash-lite,gemini-2.0-flash-lite",
+    "gemini-2.5-flash-lite,gemini-2.0-flash,gemini-2.0-flash-lite,gemini-3.5-flash-lite,gemini-3.1-flash-lite",
 )
 GEMINI_MODEL_FALLBACKS = [p.strip() for p in _GEMINI_FALLBACK_RAW.split(",") if p.strip()]
 # Imagen (same Google AI key — billing / model access may apply). Docs: https://ai.google.dev/gemini-api/docs/imagen
